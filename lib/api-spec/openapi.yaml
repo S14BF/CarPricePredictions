@@ -1,22 +1,24 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Used Car Price Analyzer API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
-    description: Health operations
+  - name: cars
+  - name: predict
+  - name: compare
+  - name: market
+  - name: history
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +26,583 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /cars/options:
+    get:
+      operationId: getCarOptions
+      tags: [cars]
+      summary: Available brands, models, fuel types, transmissions and owner types
+      responses:
+        "200":
+          description: Options
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CarOptions"
+
+  /cars/models:
+    get:
+      operationId: getModelsForBrand
+      tags: [cars]
+      summary: Models available for a brand
+      parameters:
+        - in: query
+          name: brand
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Models
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [models]
+                properties:
+                  models:
+                    type: array
+                    items:
+                      type: string
+
+  /predict:
+    post:
+      operationId: predictPrice
+      tags: [predict]
+      summary: Predict the resale price of a used car
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PredictRequest"
+      responses:
+        "200":
+          description: Prediction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PredictResponse"
+
+  /compare:
+    post:
+      operationId: compareCars
+      tags: [compare]
+      summary: Compare two cars side by side
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompareRequest"
+      responses:
+        "200":
+          description: Comparison
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompareResponse"
+
+  /market/insights:
+    get:
+      operationId: getMarketInsights
+      tags: [market]
+      summary: Cheapest, most expensive, and best-resale brands
+      responses:
+        "200":
+          description: Insights
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketInsights"
+
+  /market/analysis:
+    get:
+      operationId: getMarketAnalysis
+      tags: [market]
+      summary: Aggregated market analysis with optional filters
+      parameters:
+        - in: query
+          name: brand
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: yearMin
+          required: false
+          schema:
+            type: integer
+        - in: query
+          name: yearMax
+          required: false
+          schema:
+            type: integer
+        - in: query
+          name: priceMin
+          required: false
+          schema:
+            type: number
+        - in: query
+          name: priceMax
+          required: false
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Analysis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketAnalysis"
+
+  /market/depreciation:
+    get:
+      operationId: getDepreciationCurve
+      tags: [market]
+      summary: Depreciation curve for a brand/model over years
+      parameters:
+        - in: query
+          name: brand
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: model
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Depreciation curve
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepreciationCurve"
+
+  /market/budget:
+    get:
+      operationId: recommendByBudget
+      tags: [market]
+      summary: Recommend cars under a given budget
+      parameters:
+        - in: query
+          name: budget
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Recommendations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recommendations]
+                properties:
+                  recommendations:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SimilarCar"
+
+  /history:
+    get:
+      operationId: listHistory
+      tags: [history]
+      summary: List search history for a device
+      parameters:
+        - in: query
+          name: deviceId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: History
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/HistoryItem"
+    delete:
+      operationId: clearHistory
+      tags: [history]
+      summary: Clear all history for a device
+      parameters:
+        - in: query
+          name: deviceId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Cleared
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /history/{id}:
+    delete:
+      operationId: deleteHistoryItem
+      tags: [history]
+      summary: Delete a single history item
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
+    OkResponse:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
 
+    CarOptions:
+      type: object
+      required: [brands, fuelTypes, transmissions, ownerTypes, brandModels]
+      properties:
+        brands:
+          type: array
+          items:
+            type: string
+        fuelTypes:
+          type: array
+          items:
+            type: string
+        transmissions:
+          type: array
+          items:
+            type: string
+        ownerTypes:
+          type: array
+          items:
+            type: string
+        brandModels:
+          type: array
+          description: Each brand with its available models
+          items:
+            type: object
+            required: [brand, models]
+            properties:
+              brand:
+                type: string
+              models:
+                type: array
+                items:
+                  type: string
+        stats:
+          type: object
+          required: [totalCars, averagePrice, mostPopularBrand]
+          properties:
+            totalCars:
+              type: integer
+            averagePrice:
+              type: number
+            mostPopularBrand:
+              type: string
+
+    PredictRequest:
+      type: object
+      required: [brand, model, year, kmsDriven, fuelType, transmission, ownerType]
+      properties:
+        brand:
+          type: string
+        model:
+          type: string
+        year:
+          type: integer
+        kmsDriven:
+          type: integer
+        fuelType:
+          type: string
+        transmission:
+          type: string
+        ownerType:
+          type: string
+        deviceId:
+          type: string
+          description: Optional device id; when provided the prediction is saved to history
+
+    SimilarCar:
+      type: object
+      required: [brand, model, year, price, fuelType, transmission, kmsDriven]
+      properties:
+        brand:
+          type: string
+        model:
+          type: string
+        year:
+          type: integer
+        price:
+          type: number
+        fuelType:
+          type: string
+        transmission:
+          type: string
+        kmsDriven:
+          type: integer
+
+    PredictResponse:
+      type: object
+      required: [estimatedPrice, priceMin, priceMax, marketAverage, verdict, similarCars]
+      properties:
+        estimatedPrice:
+          type: number
+        priceMin:
+          type: number
+        priceMax:
+          type: number
+        marketAverage:
+          type: number
+          description: Average market price for this brand/model
+        verdict:
+          type: string
+          description: AI recommendation, e.g. "Good market value" or "Slightly overpriced"
+        verdictTone:
+          type: string
+          enum: [good, fair, warn]
+        similarCars:
+          type: array
+          items:
+            $ref: "#/components/schemas/SimilarCar"
+        depreciationPerYear:
+          type: number
+          description: Estimated rupee value lost per year for this car
+
+    CarInput:
+      type: object
+      required: [brand, model, year]
+      properties:
+        brand:
+          type: string
+        model:
+          type: string
+        year:
+          type: integer
+        kmsDriven:
+          type: integer
+        fuelType:
+          type: string
+        transmission:
+          type: string
+        ownerType:
+          type: string
+
+    CompareRequest:
+      type: object
+      required: [car1, car2]
+      properties:
+        car1:
+          $ref: "#/components/schemas/CarInput"
+        car2:
+          $ref: "#/components/schemas/CarInput"
+
+    ComparedCar:
+      type: object
+      required: [brand, model, year, estimatedPrice, mileageKmpl, resaleScore, fuelType, transmission]
+      properties:
+        brand:
+          type: string
+        model:
+          type: string
+        year:
+          type: integer
+        estimatedPrice:
+          type: number
+        mileageKmpl:
+          type: number
+        resaleScore:
+          type: number
+          description: 0-100 resale value indicator
+        resaleLabel:
+          type: string
+        fuelType:
+          type: string
+        transmission:
+          type: string
+        depreciationPerYear:
+          type: number
+
+    CompareResponse:
+      type: object
+      required: [car1, car2, winner]
+      properties:
+        car1:
+          $ref: "#/components/schemas/ComparedCar"
+        car2:
+          $ref: "#/components/schemas/ComparedCar"
+        winner:
+          type: string
+          description: 'car1, car2, or tie'
+        summary:
+          type: string
+
+    BrandPricePoint:
+      type: object
+      required: [brand, averagePrice, count]
+      properties:
+        brand:
+          type: string
+        averagePrice:
+          type: number
+        count:
+          type: integer
+
+    FuelPricePoint:
+      type: object
+      required: [fuelType, averagePrice, count]
+      properties:
+        fuelType:
+          type: string
+        averagePrice:
+          type: number
+        count:
+          type: integer
+
+    YearPricePoint:
+      type: object
+      required: [year, averagePrice, count]
+      properties:
+        year:
+          type: integer
+        averagePrice:
+          type: number
+        count:
+          type: integer
+
+    DemandPoint:
+      type: object
+      required: [year, listings]
+      properties:
+        year:
+          type: integer
+        listings:
+          type: integer
+
+    MarketAnalysis:
+      type: object
+      required: [priceByBrand, priceByFuel, priceByYear, demandTrend, totalListings]
+      properties:
+        totalListings:
+          type: integer
+        priceByBrand:
+          type: array
+          items:
+            $ref: "#/components/schemas/BrandPricePoint"
+        priceByFuel:
+          type: array
+          items:
+            $ref: "#/components/schemas/FuelPricePoint"
+        priceByYear:
+          type: array
+          items:
+            $ref: "#/components/schemas/YearPricePoint"
+        demandTrend:
+          type: array
+          items:
+            $ref: "#/components/schemas/DemandPoint"
+
+    BrandInsight:
+      type: object
+      required: [brand, value]
+      properties:
+        brand:
+          type: string
+        value:
+          type: number
+
+    MarketInsights:
+      type: object
+      required: [cheapest, mostExpensive, bestResale, mostListed]
+      properties:
+        cheapest:
+          type: array
+          items:
+            $ref: "#/components/schemas/BrandInsight"
+        mostExpensive:
+          type: array
+          items:
+            $ref: "#/components/schemas/BrandInsight"
+        bestResale:
+          type: array
+          items:
+            $ref: "#/components/schemas/BrandInsight"
+        mostListed:
+          type: array
+          items:
+            $ref: "#/components/schemas/BrandInsight"
+
+    DepreciationPoint:
+      type: object
+      required: [age, price]
+      properties:
+        age:
+          type: integer
+        price:
+          type: number
+
+    DepreciationCurve:
+      type: object
+      required: [brand, model, points, annualDepreciationPct]
+      properties:
+        brand:
+          type: string
+        model:
+          type: string
+        annualDepreciationPct:
+          type: number
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/DepreciationPoint"
+
+    HistoryItem:
+      type: object
+      required: [id, deviceId, brand, model, year, kmsDriven, fuelType, transmission, ownerType, predictedPrice, createdAt]
+      properties:
+        id:
+          type: integer
+        deviceId:
+          type: string
+        brand:
+          type: string
+        model:
+          type: string
+        year:
+          type: integer
+        kmsDriven:
+          type: integer
+        fuelType:
+          type: string
+        transmission:
+          type: string
+        ownerType:
+          type: string
+        predictedPrice:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
